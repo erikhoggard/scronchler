@@ -75,6 +75,26 @@ neural-sampler generate --model-path ./model.pth --output-dir ./output --count 1
 | `-o, --output-dir` | Directory to save generated .wav files (required) |
 | `-c, --count` | Number of samples to generate (default: 10) |
 | `-s, --seed` | Random seed for reproducibility |
+| `-v, --vocoder` | Path to trained HiFi-GAN vocoder (optional, uses Griffin-Lim if not provided) |
+
+### train-vocoder
+
+Train a HiFi-GAN neural vocoder for higher quality audio generation.
+
+```bash
+neural-sampler train-vocoder -a ./samples -s ./data -o ./vocoder.pth -e 100
+```
+
+| Option | Description |
+|--------|-------------|
+| `-a, --audio-dir` | Directory containing original .wav files (required) |
+| `-s, --spec-dir` | Directory containing preprocessed spectrograms (required) |
+| `-o, --output` | Path to save vocoder weights (required) |
+| `-e, --epochs` | Number of training epochs (default: 100) |
+| `-b, --batch-size` | Batch size (default: 8) |
+| `-l, --lr` | Learning rate (default: 0.0002) |
+
+**Note:** Vocoder training requires matching audio/spectrogram pairs (same filenames). Train on the same samples you preprocessed.
 
 ### info
 
@@ -139,12 +159,24 @@ Listen to the outputs. Common issues:
 
 ## Expectations
 
-This is a VAE with Griffin-Lim reconstruction. Output quality will be:
+This is a VAE with Griffin-Lim reconstruction (256 iterations). Output quality will be:
 - **Good** for percussive/textural sounds (drums, noise, FX)
 - **Decent** for short tonal sounds (stabs, plucks)
 - **Mediocre** for melodic/sustained sounds (Griffin-Lim struggles here)
 
-For higher quality audio generation, you'd need a neural vocoder (like HiFi-GAN) instead of Griffin-Lim.
+### Optional: HiFi-GAN Vocoder
+
+For potentially higher quality, you can train a HiFi-GAN vocoder:
+
+```bash
+# After preprocessing, train vocoder on your samples
+neural-sampler train-vocoder -a ./samples -s ./data -o ./vocoder.pth -e 100
+
+# Use vocoder during generation
+neural-sampler generate -m ./model.pth -o ./output -c 10 -v ./vocoder.pth
+```
+
+**Caveat:** HiFi-GAN needs sufficient training data to outperform Griffin-Lim. With small datasets (<200 samples), the improved Griffin-Lim may produce comparable results. The vocoder shines with larger datasets (500+ samples) where it can learn the specific characteristics of your audio.
 
 ## System Requirements
 
