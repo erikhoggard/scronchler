@@ -5,7 +5,9 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset, DataLoader
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Optional, Tuple, List
+
+from . import audio_utils
 
 
 class SpectrogramDataset(Dataset):
@@ -115,6 +117,86 @@ class SpectrogramDataset(Dataset):
             Metadata dict or None if not available.
         """
         return self.metadata
+
+
+class AudioSpectrogramDataset(Dataset):
+    """Dataset that loads paired audio and spectrograms for vocoder training."""
+
+    def __init__(self, audio_dir: Path, spec_dir: Path, max_duration: float = 2.0):
+        """Initialize dataset.
+
+        Args:
+            audio_dir: Directory containing .wav audio files.
+            spec_dir: Directory containing corresponding .npy spectrogram files.
+            max_duration: Max duration in seconds.
+        """
+        self.audio_dir = Path(audio_dir)
+        self.spec_dir = Path(spec_dir)
+        self.max_duration = max_duration
+
+        # Find matching pairs (audio file name should match spec file name)
+        audio_files = {f.stem: f for f in self.audio_dir.glob("*.wav")}
+        spec_files = {f.stem: f for f in self.spec_dir.glob("*.npy")}
+
+        # Find common stems
+        common = set(audio_files.keys()) & set(spec_files.keys())
+        self.pairs: List[Tuple[Path, Path]] = [
+            (audio_files[stem], spec_files[stem])
+            for stem in sorted(common)
+        ]
+
+        if len(self.pairs) == 0:
+            raise ValueError(f"No matching audio/spectrogram pairs found")
+
+        # Load first spec to get shape
+        sample = np.load(self.pairs[0][1])
+        self.spec_shape = sample.shape
+
+        # Compute normalization stats
+        self._compute_normalization_stats()
+
+    def _compute_normalization_stats(self):
+        """Compute global min/max across all spectrograms."""
+        global_min = float('inf')
+        global_max = float('-inf')
+
+        for _, spec_path in self.pairs:
+            spec = np.load(spec_path)
+            global_min = min(global_min, spec.min())
+            global_max = max(global_max, spec.max())
+
+        self.global_min = global_min
+        self.global_max = global_max
+        self.range = global_max - global_min
+        if self.range == 0:
+            self.range = 1.0
+
+    def __len__(self) -> int:
+        return len(self.pairs)
+
+    def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Load audio and spectrogram pair.
+
+        Returns:
+            Tuple of (audio, spectrogram) tensors.
+            Audio shape: (1, samples)
+            Spectrogram shape: (n_mels, time)
+        """
+        audio_path, spec_path = self.pairs[idx]
+
+        # Load audio
+        audio = audio_utils.load_and_standardize(audio_path, self.max_duration)
+        audio = torch.from_numpy(audio).float().unsqueeze(0)  # (1, samples)
+
+        # Load and normalize spectrogram
+        spec = np.load(spec_path)
+        spec = (spec - self.global_min) / self.range
+        spec = torch.from_numpy(spec).float()  # (n_mels, time)
+
+        return audio, spec
+
+    def get_normalization_params(self) -> Tuple[float, float]:
+        return (self.global_min, self.range)
 
 
 def create_dataloader(

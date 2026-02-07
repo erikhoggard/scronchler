@@ -110,9 +110,6 @@
             export -f scronchler
 
             echo ""
-            if python -c "import torch; print('GPU available:', torch.cuda.is_available())" 2>/dev/null; then
-              :
-            fi
             echo "Run 'scronchler --help' to get started"
           '';
 

@@ -168,10 +168,10 @@ def mel_spectrogram_to_audio(log_mel: np.ndarray) -> np.ndarray:
         n_fft=N_FFT,
     )
 
-    # Griffin-Lim reconstruction
+    # Griffin-Lim reconstruction (more iterations = cleaner phase estimation)
     audio = librosa.griffinlim(
         linear_spec,
-        n_iter=64,
+        n_iter=256,
         hop_length=HOP_LENGTH,
         n_fft=N_FFT,
     )

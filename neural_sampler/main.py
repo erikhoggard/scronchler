@@ -13,9 +13,11 @@ from rich.console import Console
 from rich.progress import Progress, TextColumn, BarColumn, TaskProgressColumn
 
 from . import audio_utils
-from .data_loader import create_dataloader
+from .data_loader import create_dataloader, AudioSpectrogramDataset
 from .model import VAE
 from .train_utils import Trainer, load_model
+from .vocoder import HiFiGANGenerator, MultiPeriodDiscriminator, MultiScaleDiscriminator
+from .vocoder_train import VocoderTrainer, load_vocoder
 
 app = typer.Typer(
     name="neural-sampler",
@@ -211,6 +213,97 @@ def train(
     trainer.train(epochs=epochs, save_path=model_path)
 
 
+@app.command("train-vocoder")
+def train_vocoder(
+    audio_dir: Path = typer.Option(
+        ..., "--audio-dir", "-a",
+        help="Directory containing input .wav files",
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+    ),
+    spec_dir: Path = typer.Option(
+        ..., "--spec-dir", "-s",
+        help="Directory containing preprocessed .npy spectrograms",
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+    ),
+    output_path: Path = typer.Option(
+        ..., "--output", "-o",
+        help="Path to save vocoder weights (.pth)",
+    ),
+    epochs: int = typer.Option(
+        100, "--epochs", "-e",
+        help="Number of training epochs",
+        min=1,
+    ),
+    batch_size: int = typer.Option(
+        8, "--batch-size", "-b",
+        help="Training batch size (smaller for vocoder due to memory)",
+        min=1,
+    ),
+    lr: float = typer.Option(
+        2e-4, "--lr", "-l",
+        help="Learning rate",
+    ),
+):
+    """Train HiFi-GAN vocoder for high-quality audio generation.
+
+    The vocoder converts mel spectrograms to audio waveforms.
+    Train this after preprocessing your audio samples.
+    """
+    console.print("[bold blue]HiFi-GAN Vocoder Training[/bold blue]")
+    console.print()
+
+    # Create dataset
+    try:
+        dataset = AudioSpectrogramDataset(audio_dir, spec_dir)
+    except ValueError as e:
+        console.print(f"[red]Error: {e}[/red]")
+        raise typer.Exit(1)
+
+    console.print(f"[dim]Found {len(dataset)} audio/spectrogram pairs[/dim]")
+
+    # Create dataloader
+    effective_batch_size = min(batch_size, len(dataset))
+    dataloader = torch.utils.data.DataLoader(
+        dataset,
+        batch_size=effective_batch_size,
+        shuffle=True,
+        num_workers=0,
+        pin_memory=torch.cuda.is_available(),
+    )
+
+    # Create models
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    generator = HiFiGANGenerator(n_mels=audio_utils.N_MELS)
+    mpd = MultiPeriodDiscriminator()
+    msd = MultiScaleDiscriminator()
+
+    # Count parameters
+    g_params = sum(p.numel() for p in generator.parameters() if p.requires_grad)
+    d_params = sum(p.numel() for p in mpd.parameters() if p.requires_grad)
+    d_params += sum(p.numel() for p in msd.parameters() if p.requires_grad)
+    console.print(f"[dim]Generator parameters: {g_params:,}[/dim]")
+    console.print(f"[dim]Discriminator parameters: {d_params:,}[/dim]")
+    console.print()
+
+    # Create trainer and train
+    trainer = VocoderTrainer(
+        generator=generator,
+        mpd=mpd,
+        msd=msd,
+        dataloader=dataloader,
+        dataset=dataset,
+        lr_g=lr,
+        lr_d=lr,
+        device=device,
+    )
+
+    trainer.train(epochs=epochs, save_path=output_path)
+
+
 @app.command()
 def generate(
     model_path: Path = typer.Option(
@@ -233,11 +326,18 @@ def generate(
         None, "--seed", "-s",
         help="Random seed for reproducibility",
     ),
+    vocoder_path: Optional[Path] = typer.Option(
+        None, "--vocoder", "-v",
+        help="Path to trained HiFi-GAN vocoder (uses Griffin-Lim if not provided)",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+    ),
 ):
     """Generate new audio samples from the trained model.
 
     Samples random points from the latent space and decodes them to audio.
-    Uses Griffin-Lim algorithm to reconstruct waveforms from spectrograms.
+    Uses HiFi-GAN vocoder if provided, otherwise falls back to Griffin-Lim.
     """
     console.print("[bold blue]Neural Audio Synthesizer - Generation[/bold blue]")
     console.print()
@@ -257,6 +357,18 @@ def generate(
     except Exception as e:
         console.print(f"[red]Error loading model: {e}[/red]")
         raise typer.Exit(1)
+
+    # Load vocoder if provided
+    vocoder = None
+    if vocoder_path:
+        try:
+            vocoder = load_vocoder(vocoder_path, device)
+            console.print(f"[dim]Using HiFi-GAN vocoder: {vocoder_path}[/dim]")
+        except Exception as e:
+            console.print(f"[yellow]Warning: Failed to load vocoder: {e}[/yellow]")
+            console.print(f"[yellow]Falling back to Griffin-Lim[/yellow]")
+    else:
+        console.print(f"[dim]Using Griffin-Lim (no vocoder provided)[/dim]")
 
     # Get normalization params
     norm_params = checkpoint.get('normalization', {'global_min': -80.0, 'range': 80.0})
@@ -283,12 +395,20 @@ def generate(
             with torch.no_grad():
                 generated = model.generate(1, device)
 
-            # Convert to numpy and denormalize
-            spec = generated[0, 0].cpu().numpy()
-            spec = spec * norm_range + global_min
-
-            # Convert to audio
-            audio = audio_utils.mel_spectrogram_to_audio(spec)
+                if vocoder:
+                    # Use HiFi-GAN vocoder
+                    # Vocoder expects (batch, n_mels, time)
+                    spec_for_vocoder = generated[:, 0, :, :]  # Remove channel dim
+                    audio_tensor = vocoder(spec_for_vocoder)
+                    audio = audio_tensor[0, 0].cpu().numpy()
+                    # Normalize
+                    if np.max(np.abs(audio)) > 0:
+                        audio = audio / np.max(np.abs(audio)) * 0.9
+                else:
+                    # Use Griffin-Lim
+                    spec = generated[0, 0].cpu().numpy()
+                    spec = spec * norm_range + global_min
+                    audio = audio_utils.mel_spectrogram_to_audio(spec)
 
             # Save audio
             output_path = output_dir / f"generated_{i:04d}.wav"
