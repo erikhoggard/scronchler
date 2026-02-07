@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "neural-sampler"
+name = "scronchler"
 version = "0.1.0"
-description = "Neural Audio Synthesizer - Generate audio samples using VAE"
+description = "Scronchler - Neural audio synthesizer using VAE"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -27,7 +27,7 @@ dev = [
 ]
 
 [project.scripts]
-neural-sampler = "neural_sampler.main:main"
+scronchler = "neural_sampler.main:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["neural_sampler"]

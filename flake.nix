@@ -1,5 +1,5 @@
 {
-  description = "Neural Audio Synthesizer - VAE-based audio sample generation";
+  description = "Scronchler - Neural audio synthesizer using VAE";
 
   inputs = {
     # Pin to a known working revision (2025-01-15)
@@ -43,9 +43,9 @@
           pip
         ]);
 
-        # The neural-sampler package
-        neural-sampler = pkgs.python311Packages.buildPythonApplication {
-          pname = "neural-sampler";
+        # The scronchler package
+        scronchler = pkgs.python311Packages.buildPythonApplication {
+          pname = "scronchler";
           version = "0.1.0";
           format = "pyproject";
 
@@ -71,16 +71,16 @@
           ];
 
           meta = with pkgs.lib; {
-            description = "Neural Audio Synthesizer - Generate audio samples using VAE";
+            description = "Scronchler - Neural audio synthesizer using VAE";
             license = licenses.mit;
-            mainProgram = "neural-sampler";
+            mainProgram = "scronchler";
           };
         };
 
       in {
         packages = {
-          default = neural-sampler;
-          inherit neural-sampler;
+          default = scronchler;
+          inherit scronchler;
         };
 
         devShells = {
@@ -94,26 +94,23 @@
             ];
 
             shellHook = ''
-            echo "Neural Sampler development environment"
+            echo "Scronchler development environment"
             echo "Python: $(python --version)"
 
-            # 1. Save the library path to a safe variable (doesn't break system tools)
-            export NEURAL_LIB_PATH="${pkgs.lib.makeLibraryPath runtimeLibs}"
+            # Save the library path to a safe variable
+            export SCRONCHLER_LIB_PATH="${pkgs.lib.makeLibraryPath runtimeLibs}"
 
             # Add current directory to PYTHONPATH
             export PYTHONPATH="$PWD:$PYTHONPATH"
 
-            # 2. Update the wrapper to apply the libs ONLY to this command
-            neural-sampler() {
-              LD_LIBRARY_PATH="$NEURAL_LIB_PATH" python -m neural_sampler.main "$@"
+            # Wrapper to apply libs only to this command
+            scronchler() {
+              LD_LIBRARY_PATH="$SCRONCHLER_LIB_PATH" python -m neural_sampler.main "$@"
             }
-            export -f neural-sampler
-
-            # 3. Optional: Alias python to use the libs too, if you want
-            # alias python='LD_LIBRARY_PATH="$NEURAL_LIB_PATH" python'
+            export -f scronchler
 
             echo ""
-            echo "Run 'neural-sampler --help' to get started"
+            echo "Run 'scronchler --help' to get started"
           '';
 
           };
@@ -131,21 +128,21 @@
 
             shellHook = ''
               export PYTHONPATH="$PWD:$PYTHONPATH"
-              neural-sampler() { python -m neural_sampler.main "$@"; }
-              export -f neural-sampler
+              scronchler() { python -m neural_sampler.main "$@"; }
+              export -f scronchler
             '';
           };
         };
 
         # Overlay for NixOS module consumption
         overlays.default = final: prev: {
-          neural-sampler = neural-sampler;
+          scronchler = scronchler;
         };
       }
     ) // {
       # System-independent overlay
       overlays.default = final: prev: {
-        neural-sampler = self.packages.${prev.system}.neural-sampler;
+        scronchler = self.packages.${prev.system}.scronchler;
       };
     };
 }

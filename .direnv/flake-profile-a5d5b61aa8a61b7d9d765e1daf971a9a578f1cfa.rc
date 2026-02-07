@@ -35,7 +35,7 @@ NIX_CC='/nix/store/zx71vq7s1v840wqsrw2m2ckmxn413a2b-gcc-wrapper-13.3.0'
 export NIX_CC
 NIX_CC_WRAPPER_TARGET_HOST_x86_64_unknown_linux_gnu='1'
 export NIX_CC_WRAPPER_TARGET_HOST_x86_64_unknown_linux_gnu
-NIX_CFLAGS_COMPILE=' -frandom-seed=vskvvml7x7 -isystem /nix/store/skzwk63cqdpqghwm9ydzsrrjyx16cnpx-python3-3.11.11-env/include -isystem /nix/store/n3b5bainicfmsy8x21si16y8zh91l1vx-libsndfile-1.2.2-dev/include -isystem /nix/store/zj677xjp300mlycs4w222145yf35rfx2-ffmpeg-7.1.1-dev/include -isystem /nix/store/v3fpdliz77cgxzqs9jrj2llynikq0n4k-portaudio-190700_20210406/include -isystem /nix/store/skzwk63cqdpqghwm9ydzsrrjyx16cnpx-python3-3.11.11-env/include -isystem /nix/store/n3b5bainicfmsy8x21si16y8zh91l1vx-libsndfile-1.2.2-dev/include -isystem /nix/store/zj677xjp300mlycs4w222145yf35rfx2-ffmpeg-7.1.1-dev/include -isystem /nix/store/v3fpdliz77cgxzqs9jrj2llynikq0n4k-portaudio-190700_20210406/include'
+NIX_CFLAGS_COMPILE=' -frandom-seed=i6mlr7139g -isystem /nix/store/skzwk63cqdpqghwm9ydzsrrjyx16cnpx-python3-3.11.11-env/include -isystem /nix/store/n3b5bainicfmsy8x21si16y8zh91l1vx-libsndfile-1.2.2-dev/include -isystem /nix/store/zj677xjp300mlycs4w222145yf35rfx2-ffmpeg-7.1.1-dev/include -isystem /nix/store/v3fpdliz77cgxzqs9jrj2llynikq0n4k-portaudio-190700_20210406/include -isystem /nix/store/skzwk63cqdpqghwm9ydzsrrjyx16cnpx-python3-3.11.11-env/include -isystem /nix/store/n3b5bainicfmsy8x21si16y8zh91l1vx-libsndfile-1.2.2-dev/include -isystem /nix/store/zj677xjp300mlycs4w222145yf35rfx2-ffmpeg-7.1.1-dev/include -isystem /nix/store/v3fpdliz77cgxzqs9jrj2llynikq0n4k-portaudio-190700_20210406/include'
 export NIX_CFLAGS_COMPILE
 NIX_ENFORCE_NO_NATIVE='1'
 export NIX_ENFORCE_NO_NATIVE
@@ -175,26 +175,23 @@ export propagatedNativeBuildInputs
 declare -a propagatedTargetDepFiles=('propagated-target-target-deps' )
 shell='/nix/store/mjhcjikhxps97mq5z54j4gjjfzgmsir5-bash-5.2p37/bin/bash'
 export shell
-shellHook='echo "Neural Sampler development environment"
+shellHook='echo "Scronchler development environment"
 echo "Python: $(python --version)"
 
-# 1. Save the library path to a safe variable (doesn'\''t break system tools)
-export NEURAL_LIB_PATH="/nix/store/z6smrrfpdc2yl9k9ifr5mp51dvg66swi-libsndfile-1.2.2/lib:/nix/store/fqci4yglbnmw456m6lgcrqkkgicshijx-ffmpeg-7.1.1-lib/lib:/nix/store/v3fpdliz77cgxzqs9jrj2llynikq0n4k-portaudio-190700_20210406/lib:/nix/store/hh698a2nnpqr47lh52n26wi8fiah3hid-gcc-13.3.0-lib/lib"
+# Save the library path to a safe variable
+export SCRONCHLER_LIB_PATH="/nix/store/z6smrrfpdc2yl9k9ifr5mp51dvg66swi-libsndfile-1.2.2/lib:/nix/store/fqci4yglbnmw456m6lgcrqkkgicshijx-ffmpeg-7.1.1-lib/lib:/nix/store/v3fpdliz77cgxzqs9jrj2llynikq0n4k-portaudio-190700_20210406/lib:/nix/store/hh698a2nnpqr47lh52n26wi8fiah3hid-gcc-13.3.0-lib/lib"
 
 # Add current directory to PYTHONPATH
 export PYTHONPATH="$PWD:$PYTHONPATH"
 
-# 2. Update the wrapper to apply the libs ONLY to this command
-neural-sampler() {
-  LD_LIBRARY_PATH="$NEURAL_LIB_PATH" python -m neural_sampler.main "$@"
+# Wrapper to apply libs only to this command
+scronchler() {
+  LD_LIBRARY_PATH="$SCRONCHLER_LIB_PATH" python -m neural_sampler.main "$@"
 }
-export -f neural-sampler
-
-# 3. Optional: Alias python to use the libs too, if you want
-# alias python='\''LD_LIBRARY_PATH="$NEURAL_LIB_PATH" python'\''
+export -f scronchler
 
 echo ""
-echo "Run '\''neural-sampler --help'\'' to get started"
+echo "Run '\''scronchler --help'\'' to get started"
 '
 export shellHook
 stdenv='/nix/store/l65gpmjg5rhr3cv53g7sslqawwmvwmxm-stdenv-linux'
