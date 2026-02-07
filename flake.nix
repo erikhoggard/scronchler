@@ -2,8 +2,8 @@
   description = "Scronchler - Neural audio synthesizer using VAE";
 
   inputs = {
-    # Pin to a known working revision (2025-01-15)
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.11";
+    # Use unstable for latest ROCm/PyTorch support
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
   };
 
@@ -21,6 +21,7 @@
           ffmpeg
           portaudio
           stdenv.cc.cc.lib  # libstdc++ for pip packages
+          rocmPackages.clr  # ROCm runtime
         ];
 
         # Python environment with all dependencies
@@ -31,8 +32,8 @@
           numpy
           librosa
           soundfile
-          # ML dependencies (CPU-only)
-          torch
+          # ML dependencies with ROCm GPU support
+          torchWithRocm
           torchaudio
           # Dev dependencies
           pytest
@@ -61,7 +62,7 @@
             numpy
             librosa
             soundfile
-            torch
+            torchWithRocm
             torchaudio
           ];
 
@@ -103,6 +104,9 @@
             # Add current directory to PYTHONPATH
             export PYTHONPATH="$PWD:$PYTHONPATH"
 
+            # ROCm setup for AMD GPUs (Strix Halo = gfx1151)
+            export HSA_OVERRIDE_GFX_VERSION="11.5.1"
+
             # Wrapper to apply libs only to this command
             scronchler() {
               LD_LIBRARY_PATH="$SCRONCHLER_LIB_PATH" python -m neural_sampler.main "$@"
@@ -110,6 +114,9 @@
             export -f scronchler
 
             echo ""
+            if python -c "import torch; print('GPU available:', torch.cuda.is_available())" 2>/dev/null; then
+              :
+            fi
             echo "Run 'scronchler --help' to get started"
           '';
 
