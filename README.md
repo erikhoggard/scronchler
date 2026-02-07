@@ -176,7 +176,15 @@ neural-sampler train-vocoder -a ./samples -s ./data -o ./vocoder.pth -e 100
 neural-sampler generate -m ./model.pth -o ./output -c 10 -v ./vocoder.pth
 ```
 
-**Caveat:** HiFi-GAN needs sufficient training data to outperform Griffin-Lim. With small datasets (<200 samples), the improved Griffin-Lim may produce comparable results. The vocoder shines with larger datasets (500+ samples) where it can learn the specific characteristics of your audio.
+**When to use the vocoder:**
+
+| Dataset Size | Recommendation |
+|--------------|----------------|
+| < 100 samples | Skip vocoder, use Griffin-Lim (256 iterations) |
+| 100-300 samples | Vocoder might help, worth trying |
+| 300+ samples | Vocoder likely to outperform Griffin-Lim |
+
+HiFi-GAN's architecture is general-purpose (not speech-specific), but it needs sufficient data to learn. With small datasets, the improved Griffin-Lim may produce comparable results.
 
 ## System Requirements
 
