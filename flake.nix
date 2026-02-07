@@ -21,7 +21,6 @@
           ffmpeg
           portaudio
           stdenv.cc.cc.lib  # libstdc++ for pip packages
-          rocmPackages.clr  # ROCm runtime
         ];
 
         # Python environment with all dependencies
@@ -32,8 +31,8 @@
           numpy
           librosa
           soundfile
-          # ML dependencies with ROCm GPU support
-          torchWithRocm
+          # ML dependencies (CPU)
+          torch
           torchaudio
           # Dev dependencies
           pytest
@@ -62,7 +61,7 @@
             numpy
             librosa
             soundfile
-            torchWithRocm
+            torch
             torchaudio
           ];
 
@@ -103,9 +102,6 @@
 
             # Add current directory to PYTHONPATH
             export PYTHONPATH="$PWD:$PYTHONPATH"
-
-            # ROCm setup for AMD GPUs (Strix Halo = gfx1151)
-            export HSA_OVERRIDE_GFX_VERSION="11.5.1"
 
             # Wrapper to apply libs only to this command
             scronchler() {
