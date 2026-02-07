@@ -138,13 +138,16 @@ def create_dataloader(
     """
     dataset = SpectrogramDataset(data_dir, normalize=normalize)
 
+    # Cap batch size to dataset size to ensure at least one batch
+    effective_batch_size = min(batch_size, len(dataset))
+
     loader = DataLoader(
         dataset,
-        batch_size=batch_size,
+        batch_size=effective_batch_size,
         shuffle=shuffle,
         num_workers=num_workers,
         pin_memory=torch.cuda.is_available(),
-        drop_last=True,  # Drop incomplete batches for consistent batch norm
+        drop_last=len(dataset) > effective_batch_size,  # Only drop if we have more than one batch
     )
 
     return loader, dataset
