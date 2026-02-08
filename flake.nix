@@ -34,6 +34,9 @@
           # ML dependencies (CPU)
           torch
           torchaudio
+          # RAVE dependencies
+          einops
+          pytorch-lightning
           # Dev dependencies
           pytest
           black
@@ -103,6 +106,12 @@
             # Add current directory to PYTHONPATH
             export PYTHONPATH="$PWD:$PYTHONPATH"
 
+            # Install RAVE if not already installed (not in nixpkgs)
+            if ! python -c "import rave" 2>/dev/null; then
+              echo "Installing acids-rave..."
+              pip install --quiet acids-rave 2>/dev/null || echo "Note: RAVE install failed, rave-* commands won't work"
+            fi
+
             # Wrapper to apply libs only to this command
             scronchler() {
               LD_LIBRARY_PATH="$SCRONCHLER_LIB_PATH" python -m neural_sampler.main "$@"
@@ -111,6 +120,7 @@
 
             echo ""
             echo "Run 'scronchler --help' to get started"
+            echo "RAVE commands: rave-preprocess, rave-train, rave-export, rave-generate"
           '';
 
           };

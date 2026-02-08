@@ -456,6 +456,253 @@ def info(
         raise typer.Exit(1)
 
 
+# =============================================================================
+# RAVE Commands (for high-quality melodic/harmonic audio)
+# =============================================================================
+
+@app.command("rave-preprocess")
+def rave_preprocess_cmd(
+    input_dir: Path = typer.Option(
+        ..., "--input-dir", "-i",
+        help="Directory containing input audio files",
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+    ),
+    output_dir: Path = typer.Option(
+        ..., "--output-dir", "-o",
+        help="Directory to save preprocessed RAVE dataset",
+    ),
+    channels: int = typer.Option(
+        1, "--channels", "-c",
+        help="Number of audio channels (1=mono, 2=stereo)",
+    ),
+    num_signal: int = typer.Option(
+        65536, "--num-signal",
+        help="Window size in samples (~1.4s at 48kHz)",
+    ),
+):
+    """Preprocess audio for RAVE training.
+
+    RAVE works directly on audio waveforms, not spectrograms.
+    This prepares your audio files for RAVE training.
+    """
+    from . import rave_utils
+
+    console.print("[bold blue]RAVE Preprocessing[/bold blue]")
+    console.print()
+
+    if not rave_utils.check_rave_available():
+        console.print("[red]RAVE CLI not found.[/red]")
+        console.print("[dim]Install with: pip install acids-rave[/dim]")
+        raise typer.Exit(1)
+
+    success = rave_utils.rave_preprocess(
+        input_dir=input_dir,
+        output_dir=output_dir,
+        channels=channels,
+        num_signal=num_signal,
+    )
+
+    if success:
+        console.print()
+        console.print("[bold green]Preprocessing complete![/bold green]")
+        console.print(f"[dim]Dataset saved to: {output_dir}[/dim]")
+    else:
+        console.print("[red]Preprocessing failed[/red]")
+        raise typer.Exit(1)
+
+
+@app.command("rave-train")
+def rave_train_cmd(
+    data_dir: Path = typer.Option(
+        ..., "--data-dir", "-d",
+        help="Directory containing preprocessed RAVE dataset",
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+    ),
+    output_dir: Path = typer.Option(
+        ..., "--output-dir", "-o",
+        help="Directory to save trained model",
+    ),
+    name: str = typer.Option(
+        "model", "--name", "-n",
+        help="Model name",
+    ),
+    config: str = typer.Option(
+        "v2", "--config",
+        help="RAVE config: v1, v2, v2_small, discrete, onnx, raspberry",
+    ),
+    epochs: Optional[int] = typer.Option(
+        None, "--epochs", "-e",
+        help="Max epochs (default: trains until convergence)",
+    ),
+    channels: int = typer.Option(
+        1, "--channels", "-c",
+        help="Number of audio channels",
+    ),
+):
+    """Train a RAVE model on preprocessed audio.
+
+    RAVE training takes several hours but produces high-quality results
+    suitable for melodic and harmonic content.
+
+    Configs:
+    - v2: Default, good balance of quality and speed
+    - v2_small: Smaller model, faster training
+    - v1: Original architecture
+    - discrete: For discrete latent codes
+    """
+    from . import rave_utils
+
+    console.print("[bold blue]RAVE Training[/bold blue]")
+    console.print()
+    console.print(f"[dim]Config: {config}[/dim]")
+    console.print(f"[dim]This will take several hours. Press Ctrl+C to stop.[/dim]")
+    console.print()
+
+    if not rave_utils.check_rave_available():
+        console.print("[red]RAVE CLI not found.[/red]")
+        console.print("[dim]Install with: pip install acids-rave[/dim]")
+        raise typer.Exit(1)
+
+    success = rave_utils.rave_train(
+        db_path=data_dir,
+        output_dir=output_dir,
+        name=name,
+        config=config,
+        channels=channels,
+        epochs=epochs,
+    )
+
+    if success:
+        console.print()
+        console.print("[bold green]Training complete![/bold green]")
+        console.print(f"[dim]Model saved to: {output_dir}[/dim]")
+        console.print()
+        console.print("[dim]Next step: Export the model with 'scronchler rave-export'[/dim]")
+    else:
+        console.print("[yellow]Training stopped or failed[/yellow]")
+        raise typer.Exit(1)
+
+
+@app.command("rave-export")
+def rave_export_cmd(
+    run_dir: Path = typer.Option(
+        ..., "--run-dir", "-r",
+        help="Path to RAVE training run directory",
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+    ),
+    streaming: bool = typer.Option(
+        False, "--streaming",
+        help="Enable streaming mode for realtime use",
+    ),
+):
+    """Export a trained RAVE model for generation.
+
+    Converts the training checkpoint to a TorchScript model
+    that can be used for audio generation.
+    """
+    from . import rave_utils
+
+    console.print("[bold blue]RAVE Export[/bold blue]")
+    console.print()
+
+    if not rave_utils.check_rave_available():
+        console.print("[red]RAVE CLI not found.[/red]")
+        console.print("[dim]Install with: pip install acids-rave[/dim]")
+        raise typer.Exit(1)
+
+    model_path = rave_utils.rave_export(
+        run_path=run_dir,
+        streaming=streaming,
+    )
+
+    if model_path:
+        console.print()
+        console.print("[bold green]Export complete![/bold green]")
+        console.print(f"[dim]Model exported to: {model_path}[/dim]")
+        console.print()
+        console.print("[dim]Generate with: scronchler rave-generate -m {model_path}[/dim]")
+    else:
+        console.print("[red]Export failed[/red]")
+        raise typer.Exit(1)
+
+
+@app.command("rave-generate")
+def rave_generate_cmd(
+    model_path: Path = typer.Option(
+        ..., "--model-path", "-m",
+        help="Path to exported RAVE model (.ts file)",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+    ),
+    input_dir: Path = typer.Option(
+        ..., "--input-dir", "-i",
+        help="Directory with audio files to use as seeds",
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+    ),
+    output_dir: Path = typer.Option(
+        ..., "--output-dir", "-o",
+        help="Directory to save generated audio",
+    ),
+    count: int = typer.Option(
+        10, "--count", "-c",
+        help="Number of samples to generate",
+        min=1,
+    ),
+):
+    """Generate new audio using a trained RAVE model.
+
+    RAVE generates by encoding input audio and decoding with variations.
+    The input files serve as "seeds" for generation.
+    """
+    from . import rave_utils
+
+    console.print("[bold blue]RAVE Generation[/bold blue]")
+    console.print()
+
+    if not rave_utils.check_rave_available():
+        console.print("[red]RAVE CLI not found.[/red]")
+        console.print("[dim]Install with: pip install acids-rave[/dim]")
+        raise typer.Exit(1)
+
+    # Find input audio files
+    input_files = list(input_dir.glob("*.wav"))
+    if not input_files:
+        input_files = list(input_dir.glob("*.mp3"))
+    if not input_files:
+        input_files = list(input_dir.glob("*.flac"))
+
+    if not input_files:
+        console.print(f"[red]No audio files found in {input_dir}[/red]")
+        raise typer.Exit(1)
+
+    console.print(f"[dim]Found {len(input_files)} input files[/dim]")
+    console.print(f"[dim]Generating {count} samples...[/dim]")
+
+    success = rave_utils.rave_generate(
+        model_path=model_path,
+        input_paths=input_files,
+        output_dir=output_dir,
+        count=count,
+    )
+
+    if success:
+        console.print()
+        console.print("[bold green]Generation complete![/bold green]")
+        console.print(f"[dim]Samples saved to: {output_dir}[/dim]")
+    else:
+        console.print("[red]Generation failed[/red]")
+        raise typer.Exit(1)
+
+
 def main():
     """Entry point for the CLI."""
     app()
