@@ -203,9 +203,40 @@ nix build
 ./result/bin/neural-sampler --help
 ```
 
+## RAVE (High-Quality Melodic Synthesis)
+
+For melodic content like piano, use RAVE instead of VAE:
+
+```bash
+# 1. Preprocess for RAVE
+scronchler rave-preprocess -i ./samples -o ./rave-data
+
+# 2. Train RAVE (takes several hours)
+scronchler rave-train -d ./rave-data -o ./rave-model --config v2
+
+# 3. Export model
+scronchler rave-export -r ./rave-model
+
+# 4. Generate
+scronchler rave-generate -m ./rave-model/model.ts -i ./samples -o ./output -c 10
+```
+
+| Feature | VAE | RAVE |
+|---------|-----|------|
+| Training time | ~30 min | Several hours |
+| Best for | Drums, percussion, textures | Piano, melodic, harmonic |
+| Quality | Good | Excellent |
+| Realtime | No | Yes (20x faster) |
+
+RAVE configs:
+- `v2`: Default, good balance (recommended)
+- `v2_small`: Faster training, smaller model
+- `discrete`: Discrete latent codes
+
 ## Technical Details
 
 - Automatically uses CUDA if available, falls back to CPU
 - Audio is standardized to 48 kHz sample rate and 2-second duration
 - Spectrograms use 128 mel-bands
-- Griffin-Lim algorithm converts generated spectrograms back to audio
+- Griffin-Lim algorithm (256 iterations) converts VAE spectrograms to audio
+- RAVE uses neural vocoder for direct audio synthesis
