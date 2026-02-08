@@ -47,7 +47,7 @@ class Trainer:
 
         self.optimizer = optim.Adam(model.parameters(), lr=lr)
         self.scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-            self.optimizer, mode='min', factor=0.5, patience=10, verbose=False
+            self.optimizer, mode='min', factor=0.5, patience=10
         )
 
         self.history: Dict[str, list] = {
