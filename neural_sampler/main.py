@@ -478,8 +478,8 @@ def rave_preprocess_cmd(
         help="Number of audio channels (1=mono, 2=stereo)",
     ),
     num_signal: int = typer.Option(
-        65536, "--num-signal",
-        help="Window size in samples (~1.4s at 48kHz)",
+        16384, "--num-signal",
+        help="Window size in samples (~0.37s at 44100Hz)",
     ),
 ):
     """Preprocess audio for RAVE training.

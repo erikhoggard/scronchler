@@ -23,7 +23,7 @@ def rave_preprocess(
     input_dir: Path,
     output_dir: Path,
     channels: int = 1,
-    num_signal: int = 65536,
+    num_signal: int = 16384,  # ~0.37s at 44100Hz, fits short audio chunks
     lazy: bool = False,
 ) -> bool:
     """Preprocess audio files for RAVE training.
@@ -73,7 +73,7 @@ def rave_train(
     channels: int = 1,
     epochs: Optional[int] = None,
     val_every: int = 10000,
-    n_signal: int = 65536,
+    n_signal: int = 16384,  # ~0.37s at 44100Hz, fits short audio chunks
 ) -> bool:
     """Train a RAVE model.
 
