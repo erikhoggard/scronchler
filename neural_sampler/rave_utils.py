@@ -96,13 +96,13 @@ def rave_train(
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    # Note: using --out instead of --out_path for compatibility
     cmd = [
         "rave", "train",
         "--config", config,
         "--db_path", str(db_path),
-        "--out_path", str(output_dir),
+        "--out", str(output_dir),
         "--name", name,
-        "--channels", str(channels),
         "--val_every", str(val_every),
         "--n_signal", str(n_signal),
     ]
